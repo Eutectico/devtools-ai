@@ -50,6 +50,32 @@ def config(
 
 
 @app.command()
+def activate(
+    license_key: str = typer.Argument(..., help="License key from Gumroad"),
+):
+    """Activate Pro license."""
+    from devtools_ai.license import LicenseManager, LicenseTier
+
+    print_info("Validating license key...")
+
+    manager = LicenseManager()
+    tier = manager.validate_license(license_key)
+
+    if tier == LicenseTier.PRO:
+        config_manager = ConfigManager()
+        config = config_manager.load()
+        config.license_key = license_key
+        config.tier = "pro"
+        config_manager.save(config)
+
+        print_success("Pro license activated successfully!")
+        print_info("You now have access to all tools and unlimited API calls")
+    else:
+        print_error("Invalid license key or license has been refunded")
+        print_info("Please check your key or contact support")
+
+
+@app.command()
 def commit(
     auto: bool = typer.Option(False, "-y", "--yes", help="Auto-commit with generated message"),
     style: str = typer.Option("conventional", help="Commit message style"),

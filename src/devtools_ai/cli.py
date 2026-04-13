@@ -4,7 +4,7 @@ from pathlib import Path
 
 from devtools_ai import __version__
 from devtools_ai.config import ConfigManager
-from devtools_ai.utils.output import print_info, print_error, print_success, console
+from devtools_ai.utils.output import print_info, print_error, print_success, print_panel, console
 
 app = typer.Typer(
     name="devtools-ai",
@@ -48,10 +48,46 @@ def config(
 
 
 @app.command()
-def commit():
+def commit(
+    auto: bool = typer.Option(False, "-y", "--yes", help="Auto-commit with generated message"),
+    style: str = typer.Option("conventional", help="Commit message style"),
+):
     """Generate commit message from staged changes."""
-    print_error("Not implemented yet - coming in next task")
-    raise typer.Exit(code=1)
+    from devtools_ai.tools.commit import CommitTool
+    from devtools_ai.utils.git import GitError
+
+    manager = ConfigManager()
+    config = manager.load()
+
+    if not config.api_key:
+        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    try:
+        tool = CommitTool(
+            api_key=config.api_key,
+            model=config.default_model,
+            use_cache=config.auto_cache,
+        )
+
+        print_info("Analyzing staged changes...")
+        message = tool.generate_message(style=style)
+
+        print_panel(message, title="Generated Commit Message", style="green")
+
+        if auto:
+            import subprocess
+            subprocess.run(["git", "commit", "-m", message], check=True)
+            print_success("Committed successfully!")
+        else:
+            print_info("Run with -y flag to auto-commit with this message")
+
+    except GitError as e:
+        print_error(f"Git error: {e}")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Error: {e}")
+        raise typer.Exit(1)
 
 
 @app.command()

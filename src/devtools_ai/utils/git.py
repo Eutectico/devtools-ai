@@ -66,11 +66,15 @@ class GitRepo:
         if not self.is_git_repo():
             raise GitError("Not a git repository")
 
-        output = self._run_git_command([
-            "git", "log",
-            f"-{count}",
-            "--pretty=format:%s"
-        ])
+        try:
+            output = self._run_git_command([
+                "git", "log",
+                f"-{count}",
+                "--pretty=format:%s"
+            ])
+        except GitError:
+            # No commits yet, return empty list
+            return []
 
         if not output.strip():
             return []

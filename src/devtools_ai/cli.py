@@ -1,4 +1,5 @@
 """Main CLI application."""
+import subprocess
 import typer
 from pathlib import Path
 
@@ -76,8 +77,7 @@ def commit(
         print_panel(message, title="Generated Commit Message", style="green")
 
         if auto:
-            import subprocess
-            subprocess.run(["git", "commit", "-m", message], check=True)
+            subprocess.run(["git", "commit", "-m", message], check=True, cwd=str(tool.git.repo_path))
             print_success("Committed successfully!")
         else:
             print_info("Run with -y flag to auto-commit with this message")

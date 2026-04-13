@@ -47,9 +47,9 @@ class CommitTool:
         recent_commits = self.git.get_recent_commits(count=5)
 
         # Build context
-        context = f"Staged changes:\n{diff}\n\n"
+        context = f"Commit style: {style}\nStaged changes:\n{diff}\n\n"
         if recent_commits:
-            context += f"Recent commits:\n" + "\n".join(f"- {c}" for c in recent_commits)
+            context += "Recent commits:\n" + "\n".join(f"- {c}" for c in recent_commits)
 
         # Check cache
         cache_key = None

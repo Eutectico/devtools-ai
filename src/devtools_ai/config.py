@@ -1,5 +1,5 @@
 """Configuration management for devtools-ai."""
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, fields
 from pathlib import Path
 from typing import Optional, Dict, Any
 import yaml
@@ -64,7 +64,10 @@ class ConfigManager:
         with open(self.config_path, 'r') as f:
             data = yaml.safe_load(f) or {}
 
-        return Config(**data)
+        # Filter to known fields only to handle old/extra keys gracefully
+        known_fields = {f.name for f in fields(Config)}
+        filtered = {k: v for k, v in data.items() if k in known_fields}
+        return Config(**filtered)
 
     def save(self, config: Config) -> None:
         """Save configuration to file.

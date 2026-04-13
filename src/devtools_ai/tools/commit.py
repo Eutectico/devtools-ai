@@ -51,12 +51,15 @@ class CommitTool:
         if recent_commits:
             context += "Recent commits:\n" + "\n".join(f"- {c}" for c in recent_commits)
 
+        # Format prompt
+        formatted_prompt = COMMIT_MESSAGE_PROMPT.format(context=context)
+
         # Check cache
         cache_key = None
         if self.cache:
             cache_key = CacheManager.make_key(
-                prompt=COMMIT_MESSAGE_PROMPT,
-                context=context,
+                prompt=formatted_prompt,
+                context="",
                 model=self.provider.default_model
             )
             cached = self.cache.get(cache_key)
@@ -65,8 +68,8 @@ class CommitTool:
 
         # Generate with AI
         response = self.provider.generate(
-            prompt=COMMIT_MESSAGE_PROMPT,
-            context=context,
+            prompt=formatted_prompt,
+            context="",
             max_tokens=200,
         )
 

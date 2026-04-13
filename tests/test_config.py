@@ -14,7 +14,7 @@ def test_config_manager_creates_default_config():
         config = manager.load()
 
         assert config.ai_provider == "openrouter"
-        assert config.default_model == "gpt-3.5-turbo"
+        assert config.default_model == "openai/gpt-3.5-turbo"
         assert config.auto_cache is True
         assert config_path.exists()
 

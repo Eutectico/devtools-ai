@@ -12,7 +12,7 @@ class Config:
     # AI Provider settings
     ai_provider: str = "openrouter"
     api_key: Optional[str] = None
-    default_model: str = "gpt-3.5-turbo"
+    default_model: str = "openai/gpt-3.5-turbo"
 
     # License
     license_key: Optional[str] = None

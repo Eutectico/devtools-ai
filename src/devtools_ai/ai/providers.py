@@ -25,7 +25,12 @@ class OpenRouterProvider:
         Args:
             api_key: OpenRouter API key
             default_model: Default model to use
+
+        Raises:
+            ValueError: If api_key is empty
         """
+        if not api_key:
+            raise ValueError("api_key cannot be empty")
         self.api_key = api_key
         self.default_model = default_model
 

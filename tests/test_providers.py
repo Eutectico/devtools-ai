@@ -41,3 +41,9 @@ def test_openrouter_provider_handles_error():
 
         assert response.success is False
         assert "API Error" in response.error
+
+
+def test_openrouter_provider_raises_on_empty_api_key():
+    """Test that provider raises ValueError for empty api_key."""
+    with pytest.raises(ValueError, match="api_key cannot be empty"):
+        OpenRouterProvider(api_key="")

@@ -15,7 +15,7 @@ class LicenseManager:
 
     GUMROAD_API_URL = "https://api.gumroad.com/v2/licenses/verify"
 
-    def __init__(self, product_id: str = "devtools-ai"):
+    def __init__(self, product_id: str = "apqzbp"):
         """Initialize LicenseManager.
 
         Args:

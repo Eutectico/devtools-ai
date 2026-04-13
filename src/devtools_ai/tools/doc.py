@@ -1,5 +1,4 @@
 """Documentation generator tool."""
-from typing import Optional
 from devtools_ai.ai.providers import OpenRouterProvider
 from devtools_ai.ai.prompts import DOCUMENTATION_PROMPT
 from devtools_ai.ai.cache import CacheManager

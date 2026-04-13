@@ -14,15 +14,16 @@ class ExplainTool:
 
     def explain_code(self, code: str) -> str:
         """Explain what code does."""
-        context = code
+        prompt = CODE_EXPLANATION_PROMPT.format(context=code)
+
         cache_key = None
         if self.cache:
-            cache_key = CacheManager.make_key(prompt=CODE_EXPLANATION_PROMPT, context=context, model=self.provider.default_model)
+            cache_key = CacheManager.make_key(prompt=prompt, context="", model=self.provider.default_model)
             cached = self.cache.get(cache_key)
             if cached:
                 return cached
 
-        response = self.provider.generate(prompt=CODE_EXPLANATION_PROMPT, context=context, max_tokens=1000)
+        response = self.provider.generate(prompt=prompt, context="", max_tokens=1000)
 
         if not response.success:
             raise Exception(f"AI generation failed: {response.error}")

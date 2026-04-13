@@ -14,14 +14,15 @@ class LicenseManager:
     """Manages license validation and storage."""
 
     GUMROAD_API_URL = "https://api.gumroad.com/v2/licenses/verify"
+    GUMROAD_PRODUCT_ID = "U11UdSzkM8BSCEZwZnquTg=="
 
-    def __init__(self, product_id: str = "U11UdSzkM8BSCEZwZnquTg=="):
+    def __init__(self, product_id: str = None):
         """Initialize LicenseManager.
 
         Args:
-            product_id: Gumroad product ID
+            product_id: Gumroad product ID (defaults to GUMROAD_PRODUCT_ID)
         """
-        self.product_id = product_id
+        self.product_id = product_id or self.GUMROAD_PRODUCT_ID
 
     def validate_license(self, license_key: str) -> LicenseTier:
         """Validate license key via Gumroad API.

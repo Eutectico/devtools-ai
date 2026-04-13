@@ -125,12 +125,21 @@ def review(
     """Review code for issues."""
     from devtools_ai.tools.review import ReviewTool
     from devtools_ai.utils.git import GitError
+    from devtools_ai.license import LicenseManager, LicenseTier
 
     manager = ConfigManager()
     config = manager.load()
 
     if not config.api_key:
         print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    # Check license tier
+    license_manager = LicenseManager()
+    tier = LicenseTier(config.tier)
+    if not license_manager.check_tool_access("review", tier):
+        print_error("This tool requires a Pro license.")
+        print_info("Activate your license with: devtools-ai activate YOUR-LICENSE-KEY")
         raise typer.Exit(1)
 
     try:
@@ -215,12 +224,21 @@ def bug(
 ):
     """Analyze bugs from error logs."""
     from devtools_ai.tools.bug import BugTool
+    from devtools_ai.license import LicenseManager, LicenseTier
 
     manager = ConfigManager()
     config = manager.load()
 
     if not config.api_key:
         print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    # Check license tier
+    license_manager = LicenseManager()
+    tier = LicenseTier(config.tier)
+    if not license_manager.check_tool_access("bug", tier):
+        print_error("This tool requires a Pro license.")
+        print_info("Activate your license with: devtools-ai activate YOUR-LICENSE-KEY")
         raise typer.Exit(1)
 
     try:

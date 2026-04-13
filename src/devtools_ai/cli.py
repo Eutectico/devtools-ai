@@ -2,10 +2,11 @@
 import subprocess
 import typer
 from pathlib import Path
+from typing import Optional, List
 
 from devtools_ai import __version__
 from devtools_ai.config import ConfigManager
-from devtools_ai.utils.output import print_info, print_error, print_success, print_panel, console
+from devtools_ai.utils.output import print_info, print_error, print_success, print_panel, print_markdown, print_code, console
 
 app = typer.Typer(
     name="devtools-ai",
@@ -91,31 +92,121 @@ def commit(
 
 
 @app.command()
-def review():
+def review(
+    files: Optional[List[str]] = typer.Argument(None, help="Files to review"),
+    language: str = typer.Option("python", help="Programming language"),
+):
     """Review code for issues."""
-    print_error("Not implemented yet - coming in next task")
-    raise typer.Exit(code=1)
+    from devtools_ai.tools.review import ReviewTool
+    from devtools_ai.utils.git import GitError
+
+    manager = ConfigManager()
+    config = manager.load()
+
+    if not config.api_key:
+        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    try:
+        tool = ReviewTool(
+            api_key=config.api_key,
+            model=config.default_model,
+            use_cache=config.auto_cache,
+        )
+
+        code = None
+        if files:
+            code = "\n\n".join([Path(f).read_text() for f in files])
+
+        print_info("Reviewing code...")
+        result = tool.review_changes(code=code, language=language)
+
+        print_panel(result, title="Code Review Results", style="yellow")
+
+    except GitError as e:
+        print_error(f"Git error: {e}")
+        raise typer.Exit(1)
+    except Exception as e:
+        print_error(f"Error: {e}")
+        raise typer.Exit(1)
 
 
 @app.command()
-def explain():
+def explain(
+    file: str = typer.Argument(..., help="File to explain"),
+):
     """Explain what code does."""
-    print_error("Not implemented yet - coming in next task")
-    raise typer.Exit(code=1)
+    from devtools_ai.tools.explain import ExplainTool
+
+    manager = ConfigManager()
+    config = manager.load()
+
+    if not config.api_key:
+        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    try:
+        code = Path(file).read_text()
+        tool = ExplainTool(api_key=config.api_key, model=config.default_model, use_cache=config.auto_cache)
+        print_info(f"Explaining {file}...")
+        result = tool.explain_code(code)
+        print_markdown(result)
+    except Exception as e:
+        print_error(f"Error: {e}")
+        raise typer.Exit(1)
 
 
 @app.command()
-def doc():
+def doc(
+    file: str = typer.Argument(..., help="File to document"),
+    doc_format: str = typer.Option("google", help="Documentation format"),
+):
     """Generate documentation."""
-    print_error("Not implemented yet - coming in next task")
-    raise typer.Exit(code=1)
+    from devtools_ai.tools.doc import DocTool
+
+    manager = ConfigManager()
+    config = manager.load()
+
+    if not config.api_key:
+        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    try:
+        code = Path(file).read_text()
+        tool = DocTool(api_key=config.api_key, model=config.default_model, use_cache=config.auto_cache)
+        print_info(f"Generating documentation for {file}...")
+        result = tool.generate_docs(code, doc_format=doc_format)
+        print_code(result, language="python")
+    except Exception as e:
+        print_error(f"Error: {e}")
+        raise typer.Exit(1)
 
 
 @app.command()
-def bug():
+def bug(
+    error_file: str = typer.Argument(..., help="File containing error log"),
+    context: Optional[str] = typer.Option(None, help="Code context file"),
+):
     """Analyze bugs from error logs."""
-    print_error("Not implemented yet - coming in next task")
-    raise typer.Exit(code=1)
+    from devtools_ai.tools.bug import BugTool
+
+    manager = ConfigManager()
+    config = manager.load()
+
+    if not config.api_key:
+        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+        raise typer.Exit(1)
+
+    try:
+        error_log = Path(error_file).read_text()
+        code_context = Path(context).read_text() if context else ""
+        tool = BugTool(api_key=config.api_key, model=config.default_model, use_cache=config.auto_cache)
+        print_info("Analyzing bug...")
+        result = tool.analyze_bug(error_log, code_context)
+        print_markdown(result)
+    except Exception as e:
+        print_error(f"Error: {e}")
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":

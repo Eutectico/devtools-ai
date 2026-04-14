@@ -11,12 +11,17 @@ class Config:
 
     # AI Provider settings
     ai_provider: str = "openrouter"
-    api_key: Optional[str] = None
     default_model: str = "openai/gpt-3.5-turbo"
+
+    # Per-provider credentials
+    openrouter_api_key: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    anthropic_api_key: Optional[str] = None
+    ollama_base_url: str = "http://localhost:11434"
 
     # License
     license_key: Optional[str] = None
-    tier: str = "free"  # free or pro
+    tier: str = "free"
 
     # Behavior
     auto_cache: bool = True
@@ -64,7 +69,12 @@ class ConfigManager:
         with open(self.config_path, 'r') as f:
             data = yaml.safe_load(f) or {}
 
-        # Filter to known fields only to handle old/extra keys gracefully
+        # Migrate old api_key to openrouter_api_key
+        if "api_key" in data and not data.get("openrouter_api_key"):
+            data["openrouter_api_key"] = data["api_key"]
+        data.pop("api_key", None)
+
+        # Filter to known fields only
         known_fields = {f.name for f in fields(Config)}
         filtered = {k: v for k, v in data.items() if k in known_fields}
         return Config(**filtered)

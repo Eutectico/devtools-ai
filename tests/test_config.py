@@ -2,6 +2,7 @@
 import tempfile
 from pathlib import Path
 import pytest
+import yaml
 from devtools_ai.config import Config, ConfigManager
 
 
@@ -24,10 +25,10 @@ def test_config_manager_loads_existing_config():
     with tempfile.TemporaryDirectory() as tmpdir:
         config_path = Path(tmpdir) / "config.yaml"
 
-        # Create config file
+        # Create config file using new per-provider key
         config_path.write_text("""
 ai_provider: openai
-api_key: test-key
+openrouter_api_key: test-key
 default_model: gpt-4
 tier: pro
 """)
@@ -36,7 +37,7 @@ tier: pro
         config = manager.load()
 
         assert config.ai_provider == "openai"
-        assert config.api_key == "test-key"
+        assert config.openrouter_api_key == "test-key"
         assert config.default_model == "gpt-4"
         assert config.tier == "pro"
 
@@ -48,7 +49,7 @@ def test_config_manager_saves_config():
         manager = ConfigManager(config_path=config_path)
 
         config = manager.load()
-        config.api_key = "new-key"
+        config.openrouter_api_key = "new-key"
         config.tier = "pro"
         manager.save(config)
 
@@ -56,5 +57,27 @@ def test_config_manager_saves_config():
         manager2 = ConfigManager(config_path=config_path)
         config2 = manager2.load()
 
-        assert config2.api_key == "new-key"
+        assert config2.openrouter_api_key == "new-key"
         assert config2.tier == "pro"
+
+
+def test_config_has_provider_fields():
+    """Config has separate keys for each provider."""
+    config = Config()
+    assert hasattr(config, "openrouter_api_key")
+    assert hasattr(config, "openai_api_key")
+    assert hasattr(config, "anthropic_api_key")
+    assert hasattr(config, "ollama_base_url")
+    assert config.ollama_base_url == "http://localhost:11434"
+
+
+def test_config_migration_api_key():
+    """Old api_key field is migrated to openrouter_api_key on load."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        config_path = Path(tmpdir) / "config.yaml"
+        config_path.write_text("api_key: sk-or-oldkey\nai_provider: openrouter\n")
+
+        manager = ConfigManager(config_path=config_path)
+        config = manager.load()
+
+        assert config.openrouter_api_key == "sk-or-oldkey"

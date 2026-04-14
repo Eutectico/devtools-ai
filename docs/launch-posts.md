@@ -29,33 +29,83 @@ Happy to answer questions.
 
 ### r/programming
 
-**Title:** I built a CLI that routes AI dev tools (commit messages, code review, bug analysis) through OpenRouter so you can use any model
+**Title:** How I designed a provider-agnostic abstraction layer for AI CLI tools in Python
 
 **Body:**
 
-I've been working on devtools-ai, an open-source Python CLI with five AI-powered tools for common dev tasks. The interesting part architecturally is the OpenRouter integration: instead of hardcoding a single provider, all requests go through openrouter.ai, which means you configure one API key and can switch between GPT-4o, Claude 3.5 Sonnet, Gemini, Llama 3, or anything else OpenRouter supports just by changing one line in a YAML config file.
+I've been building a developer CLI tool that wraps AI models to automate commits, code review, and documentation. The interesting engineering challenge was: how do you support OpenAI, Anthropic, Ollama, and OpenRouter with a single codebase, without the tools knowing which provider they're talking to?
 
-The tool reads your staged git diff or source file, constructs a structured prompt, and returns output directly in the terminal. No web UI, no clipboard gymnastics.
+**The problem**
 
-Three tools are free (commit, explain, doc). Two are Pro ($29 one-time): review and bug.
+Each provider has a completely different API shape:
 
-Terminal examples:
+- OpenAI/OpenRouter: `POST /v1/chat/completions` with `messages` array, auth via `Authorization: Bearer`
+- Anthropic: `POST /v1/messages` with a separate `system` field (not inside `messages`), auth via `x-api-key` + `anthropic-version` header
+- Ollama: `POST /api/chat`, no auth, `stream: false` required or it returns NDJSON chunks instead of a single response
 
+A naive approach would be `if provider == "openai": ... elif provider == "anthropic": ...` scattered across every tool. That breaks fast.
+
+**The solution: BaseProvider ABC**
+
+```python
+from abc import ABC, abstractmethod
+
+class BaseProvider(ABC):
+    @abstractmethod
+    def generate(self, prompt: str, context: str = "",
+                 model: str = None, max_tokens: int = 1000) -> AIResponse:
+        ...
 ```
-$ git add src/payments/checkout.py
-$ devtools-ai commit
-> fix(payments): validate redirect_url before processing checkout
 
-$ devtools-ai review
-[SECURITY] Line 42: User-supplied redirect_url is not validated.
-[PERFORMANCE] Line 78: get_user_cart() called inside loop — move outside or bulk fetch.
+Every tool receives a `BaseProvider` instance — it never knows if it's talking to Claude or a local Llama3. Selection happens once at startup via a factory:
+
+```python
+def get_provider(config: Config) -> BaseProvider:
+    if config.ai_provider == "anthropic":
+        return AnthropicProvider(api_key=config.anthropic_api_key or "")
+    elif config.ai_provider == "ollama":
+        return OllamaProvider(base_url=config.ollama_base_url)
+    ...
 ```
+
+**A subtle circular import problem**
+
+The factory needs the `Config` type for its parameter, but `Config` lives in `config.py` which imports from `providers.py` indirectly. Python raises `ImportError` at module load time. The fix: use `TYPE_CHECKING` to make the import annotation-only:
+
+```python
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from devtools_ai.config import Config
+
+def get_provider(config: "Config") -> BaseProvider:
+    ...
+```
+
+The string annotation `"Config"` defers evaluation — the type is only resolved by type checkers, never at runtime.
+
+**Config migration without breaking existing users**
+
+Version 0.1.0 used a single `api_key` field. Version 0.2.0 adds per-provider keys. Existing config files on disk would silently lose their key on upgrade. Solution: migrate on load, not on install:
+
+```python
+def load(self) -> Config:
+    data = yaml.safe_load(f) or {}
+    # Migrate old api_key → openrouter_api_key
+    if "api_key" in data and not data.get("openrouter_api_key"):
+        data["openrouter_api_key"] = data["api_key"]
+    data.pop("api_key", None)
+    ...
+```
+
+No migration script, no version tracking. The config file just evolves transparently.
+
+**One gotcha with test caching**
+
+The tools cache AI responses to disk (`~/.devtools-ai/cache/`). In tests, this meant `provider.generate` was never called if a matching cache entry existed from a real previous run — tests passed but for the wrong reason. Fix: `use_cache=False` in every test instantiation.
 
 GitHub: https://github.com/Eutectico/devtools-ai
 PyPI: https://pypi.org/project/devtools-ai-cli/
 Pro License: https://3697225130452.gumroad.com/l/apqzbp
-
-Built with Python, uses the OpenRouter REST API directly. The license enforcement is handled with a simple key activation flow (`devtools-ai activate YOUR-KEY`). Happy to discuss the architecture.
 
 ---
 

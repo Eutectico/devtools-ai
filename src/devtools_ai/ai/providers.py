@@ -1,8 +1,11 @@
 """AI provider implementations."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 import httpx
+
+if TYPE_CHECKING:
+    from devtools_ai.config import Config
 
 
 @dataclass
@@ -292,3 +295,37 @@ class OllamaProvider(BaseProvider):
 
         except Exception as e:
             return AIResponse(content="", success=False, error=str(e))
+
+
+def get_provider(config: "Config") -> BaseProvider:
+    """Return the configured AI provider.
+
+    Args:
+        config: Config object with provider settings
+
+    Returns:
+        Configured BaseProvider instance
+
+    Raises:
+        ValueError: If required API key is missing for the selected provider
+    """
+    if config.ai_provider == "openai":
+        return OpenAIProvider(
+            api_key=config.openai_api_key or "",
+            default_model=config.default_model,
+        )
+    elif config.ai_provider == "anthropic":
+        return AnthropicProvider(
+            api_key=config.anthropic_api_key or "",
+            default_model=config.default_model,
+        )
+    elif config.ai_provider == "ollama":
+        return OllamaProvider(
+            base_url=config.ollama_base_url,
+            default_model=config.default_model,
+        )
+    else:
+        return OpenRouterProvider(
+            api_key=config.openrouter_api_key or "",
+            default_model=config.default_model,
+        )

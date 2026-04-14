@@ -5,6 +5,8 @@ from devtools_ai.ai.providers import BaseProvider, OpenRouterProvider, AIRespons
 from devtools_ai.ai.providers import OpenAIProvider
 from devtools_ai.ai.providers import AnthropicProvider
 from devtools_ai.ai.providers import OllamaProvider
+from devtools_ai.ai.providers import get_provider
+from devtools_ai.config import Config
 
 
 def test_openrouter_provider_is_base_provider():
@@ -140,3 +142,33 @@ def test_ollama_provider_strips_trailing_slash():
     """OllamaProvider strips trailing slash from base_url."""
     provider = OllamaProvider(base_url="http://localhost:11434/")
     assert provider.base_url == "http://localhost:11434"
+
+
+def test_get_provider_returns_openrouter():
+    config = Config(ai_provider="openrouter", openrouter_api_key="sk-or-test")
+    provider = get_provider(config)
+    assert isinstance(provider, OpenRouterProvider)
+
+
+def test_get_provider_returns_openai():
+    config = Config(ai_provider="openai", openai_api_key="sk-test")
+    provider = get_provider(config)
+    assert isinstance(provider, OpenAIProvider)
+
+
+def test_get_provider_returns_anthropic():
+    config = Config(ai_provider="anthropic", anthropic_api_key="sk-ant-test")
+    provider = get_provider(config)
+    assert isinstance(provider, AnthropicProvider)
+
+
+def test_get_provider_returns_ollama():
+    config = Config(ai_provider="ollama", ollama_base_url="http://localhost:11434")
+    provider = get_provider(config)
+    assert isinstance(provider, OllamaProvider)
+
+
+def test_get_provider_unknown_falls_back_to_openrouter():
+    config = Config(ai_provider="unknown", openrouter_api_key="sk-or-test")
+    provider = get_provider(config)
+    assert isinstance(provider, OpenRouterProvider)

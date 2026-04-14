@@ -24,7 +24,7 @@ def test_commit_tool_generates_message():
             content="feat: add hello function",
         )
 
-        tool = CommitTool(provider=mock_provider, repo_path=tmpdir)
+        tool = CommitTool(provider=mock_provider, repo_path=tmpdir, use_cache=False)
         message = tool.generate_message()
 
         assert message == "feat: add hello function"

@@ -1,4 +1,5 @@
 """AI provider implementations."""
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Optional
 import httpx
@@ -14,7 +15,31 @@ class AIResponse:
     tokens_used: int = 0
 
 
-class OpenRouterProvider:
+class BaseProvider(ABC):
+    """Abstract base class for AI providers."""
+
+    @abstractmethod
+    def generate(
+        self,
+        prompt: str,
+        context: str = "",
+        model: Optional[str] = None,
+        max_tokens: int = 1000,
+    ) -> AIResponse:
+        """Generate AI response.
+
+        Args:
+            prompt: System prompt/instructions
+            context: User context (code, diff, etc.)
+            model: Model override
+            max_tokens: Maximum tokens in response
+
+        Returns:
+            AIResponse object
+        """
+
+
+class OpenRouterProvider(BaseProvider):
     """OpenRouter API provider."""
 
     BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -30,7 +55,7 @@ class OpenRouterProvider:
             ValueError: If api_key is empty
         """
         if not api_key:
-            raise ValueError("api_key cannot be empty")
+            raise ValueError("openrouter_api_key is not set")
         self.api_key = api_key
         self.default_model = default_model
 
@@ -41,17 +66,7 @@ class OpenRouterProvider:
         model: Optional[str] = None,
         max_tokens: int = 1000,
     ) -> AIResponse:
-        """Generate AI response.
-
-        Args:
-            prompt: System prompt/instructions
-            context: User context (code, diff, etc.)
-            model: Model to use (overrides default)
-            max_tokens: Maximum tokens in response
-
-        Returns:
-            AIResponse object
-        """
+        """Generate AI response via OpenRouter."""
         if model is None:
             model = self.default_model
 
@@ -87,8 +102,4 @@ class OpenRouterProvider:
                 )
 
         except Exception as e:
-            return AIResponse(
-                content="",
-                success=False,
-                error=str(e),
-            )
+            return AIResponse(content="", success=False, error=str(e))

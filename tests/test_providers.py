@@ -1,7 +1,13 @@
 """Tests for AI providers."""
 import pytest
 from unittest.mock import Mock, patch
-from devtools_ai.ai.providers import OpenRouterProvider, AIResponse
+from devtools_ai.ai.providers import BaseProvider, OpenRouterProvider, AIResponse
+
+
+def test_openrouter_provider_is_base_provider():
+    """OpenRouterProvider must be a subclass of BaseProvider."""
+    provider = OpenRouterProvider(api_key="test-key")
+    assert isinstance(provider, BaseProvider)
 
 
 def test_openrouter_provider_sends_request():
@@ -45,5 +51,5 @@ def test_openrouter_provider_handles_error():
 
 def test_openrouter_provider_raises_on_empty_api_key():
     """Test that provider raises ValueError for empty api_key."""
-    with pytest.raises(ValueError, match="api_key cannot be empty"):
+    with pytest.raises(ValueError, match="openrouter_api_key is not set"):
         OpenRouterProvider(api_key="")

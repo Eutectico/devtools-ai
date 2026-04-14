@@ -13,20 +13,40 @@ AI-powered CLI tools for developers. Save hours on commits, code reviews, docume
 ## Installation
 
 ```bash
-pip install devtools-ai
+pip install devtools-ai-cli
 ```
 
 ## Quick Start
 
-### 1. Configure API Key
+### 1. Configure your AI provider
 
-Edit `~/.devtools-ai/config.yaml` and add your OpenRouter API key:
+Edit `~/.devtools-ai/config.yaml` and add your API key. Supported providers:
 
+**OpenRouter** (default, access to many models):
 ```yaml
-api_key: your-openrouter-api-key-here
+ai_provider: openrouter
+openrouter_api_key: your-key-here
+```
+Get a free key at: https://openrouter.ai/
+
+**OpenAI:**
+```yaml
+ai_provider: openai
+openai_api_key: your-key-here
 ```
 
-Get a free API key at: https://openrouter.ai/
+**Anthropic:**
+```yaml
+ai_provider: anthropic
+anthropic_api_key: your-key-here
+```
+
+**Ollama** (local, no API key needed):
+```yaml
+ai_provider: ollama
+ollama_base_url: http://localhost:11434  # or your remote host
+default_model: llama3
+```
 
 ### 2. Generate Commit Messages
 
@@ -80,6 +100,8 @@ devtools-ai bug error.log --context src/app.py
 | Bug analyzer | - | ✓ |
 | Price | $0 | $29 one-time |
 
+Get Pro: https://3697225130452.gumroad.com/l/apqzbp
+
 Activate Pro license:
 ```bash
 devtools-ai activate YOUR-LICENSE-KEY
@@ -90,8 +112,11 @@ devtools-ai activate YOUR-LICENSE-KEY
 Config file: `~/.devtools-ai/config.yaml`
 
 ```yaml
-ai_provider: openrouter
-api_key: your-key-here
+ai_provider: openrouter        # openrouter | openai | anthropic | ollama
+openrouter_api_key: your-key-here
+openai_api_key:
+anthropic_api_key:
+ollama_base_url: http://localhost:11434
 default_model: openai/gpt-3.5-turbo
 tier: free
 auto_cache: true

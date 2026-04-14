@@ -103,3 +103,192 @@ class OpenRouterProvider(BaseProvider):
 
         except Exception as e:
             return AIResponse(content="", success=False, error=str(e))
+
+
+class OpenAIProvider(BaseProvider):
+    """OpenAI API provider."""
+
+    BASE_URL = "https://api.openai.com/v1/chat/completions"
+
+    def __init__(self, api_key: str, default_model: str = "gpt-4o"):
+        """Initialize OpenAI provider.
+
+        Args:
+            api_key: OpenAI API key
+            default_model: Default model to use
+
+        Raises:
+            ValueError: If api_key is empty
+        """
+        if not api_key:
+            raise ValueError("openai_api_key is not set")
+        self.api_key = api_key
+        self.default_model = default_model
+
+    def generate(
+        self,
+        prompt: str,
+        context: str = "",
+        model: Optional[str] = None,
+        max_tokens: int = 1000,
+    ) -> AIResponse:
+        """Generate AI response via OpenAI."""
+        if model is None:
+            model = self.default_model
+
+        try:
+            with httpx.Client(timeout=30.0) as client:
+                response = client.post(
+                    self.BASE_URL,
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": prompt},
+                            {"role": "user", "content": context},
+                        ],
+                        "max_tokens": max_tokens,
+                    }
+                )
+
+                response.raise_for_status()
+                data = response.json()
+
+                content = data["choices"][0]["message"]["content"]
+                tokens = data.get("usage", {}).get("total_tokens", 0)
+
+                return AIResponse(
+                    content=content,
+                    success=True,
+                    model=model,
+                    tokens_used=tokens,
+                )
+
+        except Exception as e:
+            return AIResponse(content="", success=False, error=str(e))
+
+
+class AnthropicProvider(BaseProvider):
+    """Anthropic API provider."""
+
+    BASE_URL = "https://api.anthropic.com/v1/messages"
+    API_VERSION = "2023-06-01"
+
+    def __init__(self, api_key: str, default_model: str = "claude-3-5-sonnet-20241022"):
+        """Initialize Anthropic provider.
+
+        Args:
+            api_key: Anthropic API key
+            default_model: Default model to use
+
+        Raises:
+            ValueError: If api_key is empty
+        """
+        if not api_key:
+            raise ValueError("anthropic_api_key is not set")
+        self.api_key = api_key
+        self.default_model = default_model
+
+    def generate(
+        self,
+        prompt: str,
+        context: str = "",
+        model: Optional[str] = None,
+        max_tokens: int = 1000,
+    ) -> AIResponse:
+        """Generate AI response via Anthropic."""
+        if model is None:
+            model = self.default_model
+
+        try:
+            with httpx.Client(timeout=30.0) as client:
+                response = client.post(
+                    self.BASE_URL,
+                    headers={
+                        "x-api-key": self.api_key,
+                        "anthropic-version": self.API_VERSION,
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "max_tokens": max_tokens,
+                        "system": prompt,
+                        "messages": [
+                            {"role": "user", "content": context},
+                        ],
+                    }
+                )
+
+                response.raise_for_status()
+                data = response.json()
+
+                content = data["content"][0]["text"]
+                usage = data.get("usage", {})
+                tokens = usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
+
+                return AIResponse(
+                    content=content,
+                    success=True,
+                    model=model,
+                    tokens_used=tokens,
+                )
+
+        except Exception as e:
+            return AIResponse(content="", success=False, error=str(e))
+
+
+class OllamaProvider(BaseProvider):
+    """Ollama local AI provider."""
+
+    def __init__(self, base_url: str = "http://localhost:11434", default_model: str = "llama3"):
+        """Initialize Ollama provider.
+
+        Args:
+            base_url: Ollama server base URL
+            default_model: Default model to use
+        """
+        self.base_url = base_url.rstrip("/")
+        self.default_model = default_model
+
+    def generate(
+        self,
+        prompt: str,
+        context: str = "",
+        model: Optional[str] = None,
+        max_tokens: int = 1000,
+    ) -> AIResponse:
+        """Generate AI response via Ollama."""
+        if model is None:
+            model = self.default_model
+
+        try:
+            with httpx.Client(timeout=60.0) as client:
+                response = client.post(
+                    f"{self.base_url}/api/chat",
+                    json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": prompt},
+                            {"role": "user", "content": context},
+                        ],
+                        "stream": False,
+                    }
+                )
+
+                response.raise_for_status()
+                data = response.json()
+
+                content = data["message"]["content"]
+
+                return AIResponse(
+                    content=content,
+                    success=True,
+                    model=model,
+                    tokens_used=0,
+                )
+
+        except Exception as e:
+            return AIResponse(content="", success=False, error=str(e))

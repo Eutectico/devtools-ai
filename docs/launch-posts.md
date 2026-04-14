@@ -111,31 +111,80 @@ Pro License: https://3697225130452.gumroad.com/l/apqzbp
 
 ### r/Python
 
-**Title:** devtools-ai — pip-installable CLI for AI commit messages, docstrings, and code review
+> **Note:** r/Python Rule 1 prohibits showcase posts featuring AI wrappers/multi-model tools.
+> Two options below — use whichever fits the current moment:
+>
+> **Option A** — Post in the monthly "What have you been working on?" showcase thread (safest, always allowed).
+> **Option B** — Technical post focused on Python patterns (no AI in the title, project is just the example). Use the `Showcase` flair.
+
+---
+
+#### Option A — Monthly Showcase Thread comment
+
+Built a Python CLI called devtools-ai for automating commit messages, docstrings, and code review. A few Python things I found interesting while building it:
+
+- Used `dataclasses` + `yaml.safe_load` for config — `fields()` introspection lets you filter unknown keys from the YAML without a manual allowlist, which keeps the load logic clean as fields are added.
+- Avoided a circular import between `config.py` and `providers.py` using the `TYPE_CHECKING` guard — the `Config` annotation is a string at runtime so Python never actually imports it.
+- Config migration on load rather than on install: if `api_key` exists in the YAML but `openrouter_api_key` doesn't, copy it over silently. No migration scripts, no version pinning.
+
+`pip install devtools-ai-cli` | GitHub: https://github.com/Eutectico/devtools-ai
+
+---
+
+#### Option B — Standalone technical post (use Showcase flair)
+
+**Title:** Three Python patterns I used building a CLI: TYPE_CHECKING imports, dataclass field introspection, and on-load config migration
 
 **Body:**
 
-I published devtools-ai to PyPI. It's a Python 3.9+ CLI that wraps five AI-powered dev utilities into simple terminal commands. Install and configure in about two minutes:
+Building devtools-ai (a developer CLI) gave me a chance to apply a few Python patterns I don't see written up much. Sharing them here with the concrete code.
 
-```bash
-pip install devtools-ai-cli
-# Add your OpenRouter API key to ~/.devtools-ai/config.yaml
-devtools-ai commit   # generates a semantic commit message from staged diff
-devtools-ai explain src/utils.py   # plain-English explanation of a file
-devtools-ai doc src/parser.py --doc-format google   # generates missing docstrings
+**1. TYPE_CHECKING to break a circular import**
+
+`providers.py` has a factory function that takes a `Config` object. But `config.py` indirectly imports `providers.py`. Circular import at module load time.
+
+The standard fix: guard the import with `TYPE_CHECKING`, which is always `False` at runtime but `True` for mypy/pyright:
+
+```python
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from devtools_ai.config import Config
+
+def get_provider(config: "Config") -> BaseProvider:
+    ...
 ```
 
-Uses OpenRouter so you're not locked to one model — configure `openai/gpt-4o`, `anthropic/claude-3.5-sonnet`, or any other supported model in the config file.
+The string annotation `"Config"` defers resolution — type checkers see the full type, Python never executes the import.
 
-Two Pro tools (review and bug) are behind a one-time $29 license:
+**2. dataclass field introspection for safe YAML loading**
 
-```bash
-devtools-ai activate YOUR-LICENSE-KEY
-devtools-ai review   # AI code review of staged changes
-devtools-ai bug error.log --context src/app.py   # root cause analysis
+Config is loaded from a user-edited YAML file. If the file has an unknown key (e.g. a typo, or a key from an old version), `Config(**data)` raises `TypeError`. Instead of maintaining a manual allowlist:
+
+```python
+from dataclasses import fields
+
+known = {f.name for f in fields(Config)}
+filtered = {k: v for k, v in data.items() if k in known}
+return Config(**filtered)
 ```
 
-The package is open source. The Pro license just unlocks the two additional commands client-side.
+`fields()` returns the dataclass field descriptors at runtime — the allowlist stays in sync with the class definition automatically.
+
+**3. On-load config migration instead of migration scripts**
+
+When I renamed `api_key` to `openrouter_api_key` in v0.2.0, existing users' config files on disk would silently drop their key. No `alembic`, no version field — just a single check in `load()`:
+
+```python
+if "api_key" in data and not data.get("openrouter_api_key"):
+    data["openrouter_api_key"] = data["api_key"]
+data.pop("api_key", None)
+```
+
+Runs every time the config is loaded. Idempotent, no separate migration step, no install hook needed.
+
+---
+
+The project these patterns came from: devtools-ai, a Python 3.9+ CLI for dev workflow automation.
 
 PyPI: https://pypi.org/project/devtools-ai-cli/
 GitHub: https://github.com/Eutectico/devtools-ai

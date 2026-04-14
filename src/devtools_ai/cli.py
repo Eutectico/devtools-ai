@@ -6,6 +6,7 @@ from typing import Optional, List
 
 from devtools_ai import __version__
 from devtools_ai.config import ConfigManager
+from devtools_ai.ai.providers import get_provider
 from devtools_ai.utils.output import print_info, print_error, print_success, print_panel, print_markdown, print_code, console
 
 app = typer.Typer(
@@ -13,6 +14,13 @@ app = typer.Typer(
     help="AI-powered CLI tools for developers",
     add_completion=False,
 )
+
+
+def _mask_key(key: Optional[str]) -> str:
+    """Mask an API key for display, showing only last 4 chars."""
+    if not key:
+        return "(not set)"
+    return f"****{key[-4:]}"
 
 
 @app.command()
@@ -37,13 +45,17 @@ def config(
         return
 
     if show:
-        config = manager.load()
+        cfg = manager.load()
         print_info("Current configuration:")
-        console.print(f"  AI Provider: {config.ai_provider}")
-        console.print(f"  Default Model: {config.default_model}")
-        console.print(f"  Tier: {config.tier}")
-        console.print(f"  Auto Cache: {config.auto_cache}")
-        console.print(f"  Cache TTL: {config.cache_ttl_days} days")
+        console.print(f"  AI Provider:        {cfg.ai_provider}")
+        console.print(f"  Default Model:      {cfg.default_model}")
+        console.print(f"  OpenRouter Key:     {_mask_key(cfg.openrouter_api_key)}")
+        console.print(f"  OpenAI Key:         {_mask_key(cfg.openai_api_key)}")
+        console.print(f"  Anthropic Key:      {_mask_key(cfg.anthropic_api_key)}")
+        console.print(f"  Ollama URL:         {cfg.ollama_base_url}")
+        console.print(f"  Tier:               {cfg.tier}")
+        console.print(f"  Auto Cache:         {cfg.auto_cache}")
+        console.print(f"  Cache TTL:          {cfg.cache_ttl_days} days")
         return
 
     print_info("Use --show to view configuration or --reset to reset")
@@ -63,10 +75,10 @@ def activate(
 
     if tier == LicenseTier.PRO:
         config_manager = ConfigManager()
-        config = config_manager.load()
-        config.license_key = license_key
-        config.tier = "pro"
-        config_manager.save(config)
+        cfg = config_manager.load()
+        cfg.license_key = license_key
+        cfg.tier = "pro"
+        config_manager.save(cfg)
 
         print_success("Pro license activated successfully!")
         print_info("You now have access to all tools and unlimited API calls")
@@ -85,18 +97,17 @@ def commit(
     from devtools_ai.utils.git import GitError
 
     manager = ConfigManager()
-    config = manager.load()
+    cfg = manager.load()
 
-    if not config.api_key:
-        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+    try:
+        provider = get_provider(cfg)
+    except ValueError as e:
+        print_error(str(e))
+        print_info("Set your API key in ~/.devtools-ai/config.yaml")
         raise typer.Exit(1)
 
     try:
-        tool = CommitTool(
-            api_key=config.api_key,
-            model=config.default_model,
-            use_cache=config.auto_cache,
-        )
+        tool = CommitTool(provider=provider, use_cache=cfg.auto_cache)
 
         print_info("Analyzing staged changes...")
         message = tool.generate_message(style=style)
@@ -128,16 +139,18 @@ def review(
     from devtools_ai.license import LicenseManager, LicenseTier
 
     manager = ConfigManager()
-    config = manager.load()
+    cfg = manager.load()
 
-    if not config.api_key:
-        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+    try:
+        provider = get_provider(cfg)
+    except ValueError as e:
+        print_error(str(e))
+        print_info("Set your API key in ~/.devtools-ai/config.yaml")
         raise typer.Exit(1)
 
-    # Check license tier
     license_manager = LicenseManager()
     try:
-        tier = LicenseTier(config.tier)
+        tier = LicenseTier(cfg.tier)
     except ValueError:
         tier = LicenseTier.FREE
     if not license_manager.check_tool_access("review", tier):
@@ -146,11 +159,7 @@ def review(
         raise typer.Exit(1)
 
     try:
-        tool = ReviewTool(
-            api_key=config.api_key,
-            model=config.default_model,
-            use_cache=config.auto_cache,
-        )
+        tool = ReviewTool(provider=provider, use_cache=cfg.auto_cache)
 
         code = None
         if files:
@@ -177,15 +186,18 @@ def explain(
     from devtools_ai.tools.explain import ExplainTool
 
     manager = ConfigManager()
-    config = manager.load()
+    cfg = manager.load()
 
-    if not config.api_key:
-        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+    try:
+        provider = get_provider(cfg)
+    except ValueError as e:
+        print_error(str(e))
+        print_info("Set your API key in ~/.devtools-ai/config.yaml")
         raise typer.Exit(1)
 
     try:
         code = Path(file).read_text()
-        tool = ExplainTool(api_key=config.api_key, model=config.default_model, use_cache=config.auto_cache)
+        tool = ExplainTool(provider=provider, use_cache=cfg.auto_cache)
         print_info(f"Explaining {file}...")
         result = tool.explain_code(code)
         print_markdown(result)
@@ -203,15 +215,18 @@ def doc(
     from devtools_ai.tools.doc import DocTool
 
     manager = ConfigManager()
-    config = manager.load()
+    cfg = manager.load()
 
-    if not config.api_key:
-        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+    try:
+        provider = get_provider(cfg)
+    except ValueError as e:
+        print_error(str(e))
+        print_info("Set your API key in ~/.devtools-ai/config.yaml")
         raise typer.Exit(1)
 
     try:
         code = Path(file).read_text()
-        tool = DocTool(api_key=config.api_key, model=config.default_model, use_cache=config.auto_cache)
+        tool = DocTool(provider=provider, use_cache=cfg.auto_cache)
         print_info(f"Generating documentation for {file}...")
         result = tool.generate_docs(code, doc_format=doc_format)
         print_code(result, language="python")
@@ -230,16 +245,18 @@ def bug(
     from devtools_ai.license import LicenseManager, LicenseTier
 
     manager = ConfigManager()
-    config = manager.load()
+    cfg = manager.load()
 
-    if not config.api_key:
-        print_error("No API key configured. Set it in ~/.devtools-ai/config.yaml")
+    try:
+        provider = get_provider(cfg)
+    except ValueError as e:
+        print_error(str(e))
+        print_info("Set your API key in ~/.devtools-ai/config.yaml")
         raise typer.Exit(1)
 
-    # Check license tier
     license_manager = LicenseManager()
     try:
-        tier = LicenseTier(config.tier)
+        tier = LicenseTier(cfg.tier)
     except ValueError:
         tier = LicenseTier.FREE
     if not license_manager.check_tool_access("bug", tier):
@@ -250,7 +267,7 @@ def bug(
     try:
         error_log = Path(error_file).read_text()
         code_context = Path(context).read_text() if context else ""
-        tool = BugTool(api_key=config.api_key, model=config.default_model, use_cache=config.auto_cache)
+        tool = BugTool(provider=provider, use_cache=cfg.auto_cache)
         print_info("Analyzing bug...")
         result = tool.analyze_bug(error_log, code_context)
         print_markdown(result)

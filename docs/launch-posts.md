@@ -29,27 +29,17 @@ Happy to answer questions.
 
 ### r/programming
 
-**Title:** How I designed a provider-agnostic abstraction layer for AI CLI tools in Python
+**Title:** Solving circular imports, config migration, and provider abstraction in a Python CLI
 
 **Body:**
 
-I've been building a developer CLI tool that wraps AI models to automate commits, code review, and documentation. The interesting engineering challenge was: how do you support OpenAI, Anthropic, Ollama, and OpenRouter with a single codebase, without the tools knowing which provider they're talking to?
+Building a CLI that supports multiple HTTP backends (OpenAI, Anthropic, Ollama) threw up three interesting design problems.
 
-**The problem**
+**1. Provider abstraction without leaking details**
 
-Each provider has a completely different API shape:
-
-- OpenAI/OpenRouter: `POST /v1/chat/completions` with `messages` array, auth via `Authorization: Bearer`
-- Anthropic: `POST /v1/messages` with a separate `system` field (not inside `messages`), auth via `x-api-key` + `anthropic-version` header
-- Ollama: `POST /api/chat`, no auth, `stream: false` required or it returns NDJSON chunks instead of a single response
-
-A naive approach would be `if provider == "openai": ... elif provider == "anthropic": ...` scattered across every tool. That breaks fast.
-
-**The solution: BaseProvider ABC**
+Each API has a different shape — Anthropic puts `system` at the top level, Ollama requires `stream: false` or returns NDJSON, OpenAI nests everything in `messages`. A naive approach scatters `if provider == "x"` across every command. Instead, one ABC:
 
 ```python
-from abc import ABC, abstractmethod
-
 class BaseProvider(ABC):
     @abstractmethod
     def generate(self, prompt: str, context: str = "",
@@ -57,55 +47,36 @@ class BaseProvider(ABC):
         ...
 ```
 
-Every tool receives a `BaseProvider` instance — it never knows if it's talking to Claude or a local Llama3. Selection happens once at startup via a factory:
+Commands receive a `BaseProvider` — they never know which one.
 
-```python
-def get_provider(config: Config) -> BaseProvider:
-    if config.ai_provider == "anthropic":
-        return AnthropicProvider(api_key=config.anthropic_api_key or "")
-    elif config.ai_provider == "ollama":
-        return OllamaProvider(base_url=config.ollama_base_url)
-    ...
-```
+**2. Breaking a circular import with TYPE_CHECKING**
 
-**A subtle circular import problem**
-
-The factory needs the `Config` type for its parameter, but `Config` lives in `config.py` which imports from `providers.py` indirectly. Python raises `ImportError` at module load time. The fix: use `TYPE_CHECKING` to make the import annotation-only:
+The factory function `get_provider(config)` lives in `providers.py` but needs the `Config` type from `config.py`, which in turn imports from `providers.py`. Circular import at load time. Fix:
 
 ```python
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from devtools_ai.config import Config
+    from config import Config
 
 def get_provider(config: "Config") -> BaseProvider:
     ...
 ```
 
-The string annotation `"Config"` defers evaluation — the type is only resolved by type checkers, never at runtime.
+`TYPE_CHECKING` is always `False` at runtime — the import never executes. Type checkers still resolve it correctly.
 
-**Config migration without breaking existing users**
+**3. On-load config migration with no migration scripts**
 
-Version 0.1.0 used a single `api_key` field. Version 0.2.0 adds per-provider keys. Existing config files on disk would silently lose their key on upgrade. Solution: migrate on load, not on install:
+Renaming a config field (`api_key` → `openrouter_api_key`) would silently break existing installs. Rather than a migration script or version field in the YAML:
 
 ```python
-def load(self) -> Config:
-    data = yaml.safe_load(f) or {}
-    # Migrate old api_key → openrouter_api_key
-    if "api_key" in data and not data.get("openrouter_api_key"):
-        data["openrouter_api_key"] = data["api_key"]
-    data.pop("api_key", None)
-    ...
+if "api_key" in data and not data.get("openrouter_api_key"):
+    data["openrouter_api_key"] = data["api_key"]
+data.pop("api_key", None)
 ```
 
-No migration script, no version tracking. The config file just evolves transparently.
+Runs on every load. Idempotent. No install hook, no separate tooling.
 
-**One gotcha with test caching**
-
-The tools cache AI responses to disk (`~/.devtools-ai/cache/`). In tests, this meant `provider.generate` was never called if a matching cache entry existed from a real previous run — tests passed but for the wrong reason. Fix: `use_cache=False` in every test instantiation.
-
-GitHub: https://github.com/Eutectico/devtools-ai
-PyPI: https://pypi.org/project/devtools-ai-cli/
-Pro License: https://3697225130452.gumroad.com/l/apqzbp
+Source: https://github.com/Eutectico/devtools-ai
 
 ---
 

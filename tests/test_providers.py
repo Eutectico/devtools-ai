@@ -107,7 +107,7 @@ def test_anthropic_provider_sends_request():
         call_kwargs = mock_client.return_value.__enter__.return_value.post.call_args
         assert call_kwargs[0][0] == "https://api.anthropic.com/v1/messages"
         assert call_kwargs[1]["headers"]["x-api-key"] == "sk-ant-test"
-        assert "anthropic-version" in call_kwargs[1]["headers"]
+        assert call_kwargs[1]["headers"]["anthropic-version"] == "2023-06-01"
 
 def test_anthropic_provider_raises_on_empty_key():
     """AnthropicProvider raises ValueError for missing api_key."""
@@ -134,6 +134,7 @@ def test_ollama_provider_sends_request():
         call_kwargs = mock_client.return_value.__enter__.return_value.post.call_args
         assert call_kwargs[0][0] == "http://192.168.1.100:11434/api/chat"
         assert "Authorization" not in call_kwargs[1].get("headers", {})
+        assert call_kwargs[1]["json"]["stream"] is False
 
 def test_ollama_provider_strips_trailing_slash():
     """OllamaProvider strips trailing slash from base_url."""

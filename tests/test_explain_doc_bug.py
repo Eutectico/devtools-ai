@@ -1,60 +1,43 @@
 """Tests for explain, doc, and bug tools."""
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 import pytest
 from devtools_ai.tools.explain import ExplainTool
 from devtools_ai.tools.doc import DocTool
 from devtools_ai.tools.bug import BugTool
 
 
+def _mock_provider(content: str) -> Mock:
+    provider = Mock()
+    provider.default_model = "gpt-4o"
+    provider.generate.return_value = Mock(success=True, content=content)
+    return provider
+
+
 def test_explain_tool_explains_code():
-    """Test that ExplainTool explains code."""
-    with patch('devtools_ai.tools.explain.OpenRouterProvider') as mock_provider:
-        mock_instance = Mock()
-        mock_instance.generate.return_value = Mock(
-            success=True,
-            content="This function adds two numbers together.",
-        )
-        mock_provider.return_value = mock_instance
-
-        tool = ExplainTool(api_key="test-key")
-        result = tool.explain_code("def add(a, b): return a + b")
-
-        assert "adds" in result or result is not None
-        assert mock_instance.generate.called
+    """ExplainTool returns explanation from provider."""
+    provider = _mock_provider("This function adds two numbers together.")
+    tool = ExplainTool(provider=provider)
+    result = tool.explain_code("def add(a, b): return a + b")
+    assert "adds" in result
+    assert provider.generate.called
 
 
 def test_doc_tool_generates_documentation():
-    """Test that DocTool generates documentation."""
-    with patch('devtools_ai.tools.doc.OpenRouterProvider') as mock_provider:
-        mock_instance = Mock()
-        mock_instance.generate.return_value = Mock(
-            success=True,
-            content='"""Add two numbers.\n\nArgs:\n    a: First number.\n    b: Second number.\n"""',
-        )
-        mock_provider.return_value = mock_instance
-
-        tool = DocTool(api_key="test-key")
-        result = tool.generate_docs("def add(a, b): return a + b", doc_format="google")
-
-        assert result is not None
-        assert mock_instance.generate.called
+    """DocTool returns generated docstring from provider."""
+    provider = _mock_provider('"""Add two numbers.\n\nArgs:\n    a: First.\n    b: Second.\n"""')
+    tool = DocTool(provider=provider)
+    result = tool.generate_docs("def add(a, b): return a + b", doc_format="google")
+    assert result is not None
+    assert provider.generate.called
 
 
 def test_bug_tool_analyzes_error():
-    """Test that BugTool analyzes bug reports."""
-    with patch('devtools_ai.tools.bug.OpenRouterProvider') as mock_provider:
-        mock_instance = Mock()
-        mock_instance.generate.return_value = Mock(
-            success=True,
-            content="Root cause: NullPointerException at line 42. Fix: Check for None before accessing attribute.",
-        )
-        mock_provider.return_value = mock_instance
-
-        tool = BugTool(api_key="test-key")
-        result = tool.analyze_bug(
-            error_log="NullPointerException: None has no attribute 'name'",
-            code_context="user = get_user()\nprint(user.name)"
-        )
-
-        assert "NullPointerException" in result or result is not None
-        assert mock_instance.generate.called
+    """BugTool returns analysis from provider."""
+    provider = _mock_provider("Root cause: NullPointerException at line 42.")
+    tool = BugTool(provider=provider)
+    result = tool.analyze_bug(
+        error_log="NullPointerException: None has no attribute 'name'",
+        code_context="user = get_user()\nprint(user.name)",
+    )
+    assert result is not None
+    assert provider.generate.called

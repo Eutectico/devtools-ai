@@ -459,3 +459,34 @@ If you try it and something doesn't work the way you expect, open an issue on Gi
 - Artificial Intelligence
 - Python
 - Open Source
+
+---
+
+## 6. LinkedIn
+
+**Post:**
+
+I kept losing 3–5 minutes to the same tasks every day.
+
+Writing commit messages. Reading my own diff before a PR. Adding docstrings to functions I just wrote.
+
+None of it is hard. It's just slow, repetitive, and pulls you out of flow right when you're done with the actual work.
+
+So I built devtools-ai — a CLI with five commands that handle exactly those tasks:
+
+→ `devtools-ai commit` — generates a semantic commit message from your staged diff
+→ `devtools-ai explain` — plain-English explanation of any file
+→ `devtools-ai doc` — generates missing docstrings
+→ `devtools-ai review` — AI code review before opening a PR (Pro)
+→ `devtools-ai bug` — root cause analysis from an error log (Pro)
+
+Everything runs in the terminal. No browser tab, no copy-paste. You bring your own API key and choose the model — GPT-4o, Claude, Llama, whatever fits your workflow.
+
+Three tools are free. Two are Pro at $29 one-time — no subscription.
+
+Install: `pip install devtools-ai-cli`
+
+GitHub: https://github.com/Eutectico/devtools-ai
+Pro license: https://3697225130452.gumroad.com/l/apqzbp
+
+What repetitive dev tasks do you wish you could automate?
